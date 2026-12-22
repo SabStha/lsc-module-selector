@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Isilon A200 — LSC 監視項目 設定シート (copy &amp; paste)</title>
+<style>
+  :root{--bg:#0b1120;--card:#131c33;--line:#2a3658;--ink:#e9eefb;--mut:#9fb0d0;--acc:#45b7ff;--ok:#34d399;--warn:#fbbf24;--mono:"Cascadia Code",Consolas,ui-monospace,monospace}
+  *{box-sizing:border-box} body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 "Segoe UI","Hiragino Sans","Meiryo",system-ui,sans-serif}
+  .wrap{max-width:860px;margin:0 auto;padding:20px 16px 80px}
+  h1{font-size:20px;margin:0 0 4px} .sub{color:var(--mut);font-size:13px}
+  nav{display:flex;gap:6px;flex-wrap:wrap;margin:16px 0}
+  nav a{color:var(--ink);text-decoration:none;border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-size:13px;background:var(--card)}
+  nav a:hover{border-color:var(--acc)}
+  section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin:16px 0}
+  h2{font-size:17px;margin:0 0 2px} .mod{display:inline-block;font:700 13px var(--mono);background:rgba(69,183,255,.15);border:1px solid var(--acc);color:#cdebff;border-radius:7px;padding:2px 8px;margin-left:6px}
+  h3{font-size:12px;letter-spacing:1px;text-transform:uppercase;color:var(--acc);margin:16px 0 6px}
+  .row{display:grid;grid-template-columns:150px minmax(0,1fr) auto;gap:8px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line)}
+  .row:last-child{border-bottom:none}
+  .k{color:var(--mut);font-size:13px} .v{font:14px var(--mono);word-break:break-all;color:#ffd9a0}
+  .v.plain{font-family:inherit;color:var(--ink)} .v.empty{color:var(--mut);font-style:italic;font-family:inherit}
+  button.cp{background:#1d2a4a;border:1px solid var(--line);color:var(--ink);border-radius:8px;padding:6px 12px;font-size:13px;cursor:pointer;min-width:74px}
+  button.cp:hover{border-color:var(--acc)} button.cp.done{background:rgba(52,211,153,.18);border-color:var(--ok);color:var(--ok)}
+  .note{font-size:13px;color:var(--mut);margin-top:8px} .warn{background:rgba(251,191,36,.1);border:1px solid rgba(251,191,36,.45);color:#ffe3a0;border-radius:10px;padding:9px 12px;font-size:13px;margin-top:10px}
+  .tag{font-size:11px;border-radius:5px;padding:1px 6px;margin-left:4px;border:1px solid var(--line);color:var(--mut)}
+  .tag.ready{color:var(--ok);border-color:rgba(52,211,153,.5)} .tag.wait{color:var(--warn);border-color:rgba(251,191,36,.5)}
+  pre{background:#0a0f1d;border:1px solid var(--line);border-radius:8px;padding:10px;font:13px var(--mono);white-space:pre-wrap;word-break:break-all;margin:6px 0}
+  @media(max-width:560px){.row{grid-template-columns:1fr auto}.row .k{grid-column:1/-1}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Isilon (PowerScale) A200 — LSC 監視項目 設定シート</h1>
+  <div class="sub">LogStare Collector の「監視項目パラメータ」画面に上から順にコピー＆ペーストするためのシート。OID は ISILON-MIB（enterprise 12124）の公開情報です。<br>
+  Module behaviour was checked against LSC 2.4.4 module source. Not yet validated on a live LSC — test each item once after saving.</div>
+
+  <nav>
+    <a href="#i1">① クラスター正常性 <span class="tag ready">ready</span></a>
+    <a href="#i2">② ノード数 <span class="tag ready">ready</span></a>
+    <a href="#i3">③ 容量使用率 <span class="tag ready">ready</span></a>
+    <a href="#i4">④ ノード状態 <span class="tag wait">要 snmpwalk</span></a>
+    <a href="#i5">⑤ ディスク障害 <span class="tag wait">要 snmpwalk</span></a>
+    <a href="./">Module selector tool →</a>
+  </nav>
+
+  <div id="items"></div>
+
+  <section id="i4">
+    <h2>④ ノード状態 <span class="mod">ST01</span> <span class="tag wait">OID 未確定</span></h2>
+    <p class="note">nodeHealth（0=OK 1=Attention 2=Down 3=Invalid）は <code>1.3.6.1.4.1.12124.2.1.2</code> 配下。インスタンス番号はノード側で確認が必要です。各ノード IP に対して実行し、返ってきた OID を #3 に入れます（ノードごとに 1 監視項目）。</p>
+    <pre>snmpwalk -v2c -c &lt;community&gt; -On &lt;node-IP&gt; 1.3.6.1.4.1.12124.2.1</pre>
+    <p class="note">#8 と閾値は ① と同じ: <code>0:OK,1:Attention,2:Down,3:Invalid</code> / 上限 0.5（注意）・1.5（重大）。</p>
+  </section>
+
+  <section id="i5">
+    <h2>⑤ ディスク障害 <span class="tag wait">snmpwalk 結果待ち</span></h2>
+    <p class="note">A200 は 1 ノードあたり約 12 ドライブ。ドライブ障害は ① クラスター正常性が Attention になることで検知できます。ドライブ単位で監視する場合は、まず下記の結果を確認してから ST02（ベイ名でマッチ）で設定します。</p>
+    <pre>snmpwalk -v2c -c &lt;community&gt; -On &lt;node-IP&gt; 1.3.6.1.4.1.12124.2.52.1</pre>
+  </section>
+
+  <section>
+    <h2>確認用コマンド（保存前に値を確認）</h2>
+    <pre id="cmds">snmpget -v2c -c &lt;community&gt; -On &lt;cluster-IP&gt; 1.3.6.1.4.1.12124.1.1.2.0 1.3.6.1.4.1.12124.1.1.4.0 1.3.6.1.4.1.12124.1.3.1.0 1.3.6.1.4.1.12124.1.3.2.0</pre>
+    <div class="note">期待値の例: clusterHealth = INTEGER: 0 / nodeCount = 4 / 容量は Counter64（LSC は数値として扱う）。</div>
+  </section>
+</div>
+
+<script>
+"use strict";
+const MAP="0:OK,1:Attention,2:Down,3:Invalid";
+const ITEMS=[
+ {id:"i1",title:"① クラスター正常性",module:"ST01",
+  top:[["監視モジュールID","ST01"],["監視方法","SNMP",1],["タイムアウト(秒)","5"],["分析タイプ","閾値分析",1],["単位","(単位なし)",1]],
+  names:[["監視項目名","Isilon クラスター正常性"],["監視項目名(en)","Isilon Cluster Health"],["監視項目説明","clusterHealth 0=OK 1=Attention 2=Down 3=Invalid"]],
+  params:[["#3","1.3.6.1.4.1.12124.1.1.2.0","必須 ✔"],["#4","","空欄・必須のチェックを外す"],["#5〜#7","","空欄（ST01 は未使用）"],["#8",MAP,"必須 ✔ — スペースを入れない"]],
+  th:[["行1 上限閾値","0.5","検知種別: 注意 / 検知回数 1 / 下限 空欄"],["行2 上限閾値","1.5","検知種別: 重大(危険) / 検知回数 1 / 下限 空欄"]],
+  notes:["画面表示は OK/Down の文字ですが、閾値は生の数値コード（0〜3）で判定されます（ALERT-CHECK 値）。",
+         "0.5 / 1.5 にしているのは「＞」「≧」どちらの判定でも 1以上→注意、2以上→重大 になるようにするためです。",
+         "保存後: 値が OK なのにアラートが出る場合は、LSC が文字列で比較しています — 要連絡。"]},
+ {id:"i2",title:"② ノード数",module:"GS03",
+  top:[["監視モジュールID","GS03"],["監視方法","SNMP",1],["タイムアウト(秒)","5"],["分析タイプ","閾値分析",1],["単位","台",1]],
+  names:[["監視項目名","Isilon ノード数"],["監視項目名(en)","Isilon Node Count"],["監視項目説明","nodeCount — 4 未満でノード離脱"]],
+  params:[["#3","1.3.6.1.4.1.12124.1.1.4.0","必須 ✔"],["#4","","空欄"],["#8","","空欄（変換なし）"]],
+  th:[["行1 下限閾値","3.5","検知種別: 重大(危険) / 検知回数 1 / 上限 空欄 — 4台未満で検知"]],
+  notes:["4 ノード構成の前提。ノード数が変わったら下限閾値も変更してください。"]},
+ {id:"i3",title:"③ 容量使用率",module:"DK04",
+  top:[["監視モジュールID","DK04"],["監視方法","SNMP",1],["タイムアウト(秒)","5"],["分析タイプ","閾値分析",1],["単位","%",1]],
+  names:[["監視項目名","Isilon /ifs 容量使用率"],["監視項目名(en)","Isilon /ifs Capacity Usage"],["監視項目説明","ifsUsedBytes / ifsTotalBytes x 100"]],
+  params:[["#3","1.3.6.1.4.1.12124.1.3.2.0","必須 ✔ 使用容量 (ifsUsedBytes)"],["#4","1.3.6.1.4.1.12124.1.3.1.0","必須 ✔ 総容量 (ifsTotalBytes)"],["#5","3","必須 ✔ 計算区分 3 = 使用 ÷ 総容量 × 100"],["#8","1@H1","任意 — 小数1桁に四捨五入（形式は実機で要確認、不要なら空欄）"]],
+  th:[["行1 上限閾値","80","検知種別: 注意 / 検知回数 1"],["行2 上限閾値","90","検知種別: 重大(危険) / 検知回数 1"]],
+  notes:["閾値 80 / 90 は一般的な例です。お客様の運用基準に合わせて変更してください。",
+         "どちらかの値が 0 以下だと DK04 はエラーになります（空の値は監視エラーとして表示）。",
+         "「実質的な残り」で見たい場合: #3 = 総容量 1.3.6.1.4.1.12124.1.3.1.0 / #4 = 使用可能容量 1.3.6.1.4.1.12124.1.3.3.0 / #5 = 1。"]}
+];
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function row(k,v,hint,plain){ const empty=v==="";
+  return `<div class="row"><div class="k">${esc(k)}${hint?`<div style="font-size:11.5px">${esc(hint)}</div>`:""}</div><div class="v ${empty?"empty":plain?"plain":""}">${empty?"（空欄のまま）":esc(v)}</div>${empty||plain?"<span></span>":`<button class="cp" data-v="${esc(v)}">コピー</button>`}</div>`; }
+document.getElementById("items").innerHTML=ITEMS.map(it=>`<section id="${it.id}"><h2>${esc(it.title)} <span class="mod">${it.module}</span></h2>
+ <h3>上段</h3>${it.top.map(r=>row(r[0],r[1],"",r[2])).join("")}<div class="note">監視項目ID・サポートLSCバージョン・公開フラグはチームの規則／既定値のまま。監視モジュールIDを変更するとパラメータ表が切り替わります。</div>
+ <h3>名称</h3>${it.names.map(r=>row(r[0],r[1])).join("")}
+ <h3>監視項目パラメータ値</h3>${it.params.map(r=>row(r[0],r[1],r[2])).join("")}<div class="note">No.1・2 はモジュール選択後に表示された既定のままにしてください。</div>
+ <h3>閾値</h3>${it.th.map(r=>row(r[0],r[1],r[2])).join("")}<div class="note">開始/終了時刻は既定（終日）のまま。</div>
+ ${it.notes.map(n=>`<div class="warn">${esc(n)}</div>`).join("")}</section>`).join("");
+document.addEventListener("click",e=>{ const b=e.target.closest("button.cp"); if(!b) return; const v=b.getAttribute("data-v");
+  const done=()=>{ b.textContent="✓ コピー済"; b.classList.add("done"); setTimeout(()=>{b.textContent="コピー";b.classList.remove("done");},1500); };
+  if(navigator.clipboard&&window.isSecureContext){ navigator.clipboard.writeText(v).then(done,()=>fallback(v,done)); } else fallback(v,done); });
+function fallback(v,done){ const t=document.createElement("textarea"); t.value=v; t.style.position="fixed"; t.style.opacity="0"; document.body.appendChild(t); t.select(); try{document.execCommand("copy");done();}catch(e){} t.remove(); }
+</script>
+</body>
+</html>

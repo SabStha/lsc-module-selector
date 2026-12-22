@@ -1,0 +1,28 @@
+# Isilon SNMP test - commands (replace NODE-IP / IP1..IP4)
+# Page with copy buttons: https://sabstha.github.io/lsc-module-selector/copy.html
+
+## 1. Install SNMP tools (once)
+sudo dnf install -y net-snmp-utils          # AlmaLinux / RHEL / Rocky
+sudo apt update && sudo apt install -y snmp  # Ubuntu / Debian
+
+## 2. Download the test kit
+curl -LO https://sabstha.github.io/lsc-module-selector/tools/isilon-snmp-test.tar.gz
+tar xzf isilon-snmp-test.tar.gz
+cd isilon-snmp-test
+chmod +x isilon-snmp-test.sh
+
+## 3. Run
+./isilon-snmp-test.sh                                   # asks for IP + community
+./isilon-snmp-test.sh -h IP1,IP2,IP3,IP4                # all 4 nodes (asks community, hidden)
+./isilon-snmp-test.sh -h IP1,IP2,IP3,IP4 -v 3 -u SNMPUSER -l authPriv -a SHA -x AES
+cat "$(ls -d results/*/ | tail -1)report.txt"           # show the report
+
+## 4. Single checks
+read -rs -p "community: " C; echo
+snmpget -v2c -c "$C" -On NODE-IP 1.3.6.1.2.1.1.1.0 1.3.6.1.2.1.1.2.0
+snmpget -v2c -c "$C" -On NODE-IP 1.3.6.1.4.1.12124.1.1.2.0 1.3.6.1.4.1.12124.1.1.4.0
+snmpget -v2c -c "$C" -On NODE-IP 1.3.6.1.4.1.12124.1.3.1.0 1.3.6.1.4.1.12124.1.3.2.0 1.3.6.1.4.1.12124.1.3.3.0 1.3.6.1.4.1.12124.1.3.4.0
+snmpget -v1  -c "$C" -On NODE-IP 1.3.6.1.4.1.12124.1.3.1.0     # should fail -> use v2c in LSC
+snmpwalk -v2c -c "$C" -On NODE-IP 1.3.6.1.4.1.12124.2.1
+snmpwalk -v2c -c "$C" -On NODE-IP 1.3.6.1.4.1.12124.2.52.1
+ping -c 3 NODE-IP; sudo nmap -sU -p 161 NODE-IP

@@ -16,6 +16,7 @@ Copy-and-paste values for LSC monitoring items (cluster health, node count, capa
 
 ## Tools
 
+- **[Copy & paste commands](https://sabstha.github.io/lsc-module-selector/copy.html)** for the Linux VM.
 - **[Isilon SNMP test kit](tools/isilon-snmp-test/)**: read-only Linux script that checks a Dell EMC
   Isilon / PowerScale cluster answers the SNMP OIDs used for LSC monitoring (cluster health, nodes,
   64-bit capacity, node and disk status).

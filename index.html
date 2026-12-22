@@ -1,0 +1,639 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LSC Monitor Designer — module selector, learning lab &amp; simulator</title>
+<style>
+  :root{
+    --bg0:#0a0f1e;--bg1:#0f1730;--card:#131c33;--card2:#18223f;--line:#263252;--line2:#324268;
+    --ink:#e9eefb;--mut:#9fb0d0;--dim:#6d7ea4;--accent:#45b7ff;--accent2:#7c6cff;
+    --good:#34d399;--warn:#fbbf24;--bad:#f87171;--info:#60a5fa;
+    --mono:"Cascadia Code",ui-monospace,Consolas,"SFMono-Regular",monospace;
+    --v-ok:#34d399;--v-inf:#fbbf24;--v-unk:#8a97b8;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;max-width:100%;overflow-x:hidden}
+  body{font:15px/1.55 "Segoe UI",system-ui,sans-serif;color:var(--ink);
+    background:radial-gradient(1100px 520px at 8% -8%,rgba(124,108,255,.18),transparent 60%),
+      radial-gradient(900px 460px at 100% 0,rgba(69,183,255,.13),transparent 55%),
+      linear-gradient(180deg,var(--bg0),var(--bg1));background-attachment:fixed;min-height:100vh}
+  a{color:var(--accent)} code{font-family:var(--mono)}
+  /* header + tabs */
+  header{padding:16px 24px 0;border-bottom:1px solid var(--line);background:rgba(8,12,24,.6);
+    backdrop-filter:blur(10px);position:sticky;top:0;z-index:30}
+  .hrow{display:flex;align-items:center;gap:13px;flex-wrap:wrap}
+  .logo{width:38px;height:38px;border-radius:11px;background:linear-gradient(135deg,var(--accent),var(--accent2));
+    display:grid;place-items:center;box-shadow:0 6px 16px -6px var(--accent2);flex:none}
+  h1{margin:0;font-size:18px} .sub{color:var(--mut);font-size:12px;margin-top:1px}
+  .tabs{display:flex;gap:4px;margin-top:14px;flex-wrap:wrap}
+  .tab{padding:10px 16px;border:1px solid transparent;border-bottom:none;border-radius:10px 10px 0 0;cursor:pointer;
+    color:var(--mut);font-size:13.5px;font-weight:600;background:transparent}
+  .tab:hover{color:var(--ink)}
+  .tab.on{color:var(--ink);background:var(--card);border-color:var(--line);position:relative;top:1px}
+  .wrap{max-width:1260px;margin:0 auto;padding:22px 24px 70px}
+  .view{display:none} .view.on{display:block}
+  /* cards & bits */
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;box-shadow:0 12px 30px -16px rgba(0,0,0,.7)}
+  .grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:18px}
+  @media(max-width:900px){.grid2{grid-template-columns:1fr}}
+  h2.sec{margin:0 0 3px;font-size:11.5px;text-transform:uppercase;letter-spacing:1.4px;color:var(--accent)}
+  .lead{color:var(--mut);font-size:12.5px;margin:0 0 14px}
+  label{display:block;font-size:12px;color:var(--mut);margin:12px 0 5px;font-weight:600}
+  input,select,textarea{width:100%;background:rgba(0,0,0,.28);border:1px solid var(--line2);color:var(--ink);
+    border-radius:10px;padding:10px 12px;font:13.5px/1.4 var(--mono)}
+  textarea{resize:vertical;min-height:70px} input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent)}
+  .opts{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}
+  .opt{flex:1 1 auto;min-width:92px;text-align:center;background:rgba(0,0,0,.22);border:1px solid var(--line2);
+    border-radius:10px;padding:9px 8px;cursor:pointer;font-size:12.5px;transition:.12s}
+  .opt:hover{border-color:var(--accent)} .opt.on{background:linear-gradient(135deg,rgba(69,183,255,.22),rgba(124,108,255,.15));border-color:var(--accent);color:#fff;font-weight:600}
+  .opt small{display:block;color:var(--mut);font-size:10px;margin-top:2px} .opt.on small{color:#cfe6ff}
+  .btn{display:inline-flex;align-items:center;gap:7px;background:var(--card2);border:1px solid var(--line2);color:var(--ink);
+    padding:9px 15px;border-radius:10px;cursor:pointer;font-size:13px}
+  .btn:hover{border-color:var(--accent)} .btn.pri{background:linear-gradient(135deg,var(--accent),var(--accent2));border:none;color:#05101f;font-weight:700}
+  .btn:disabled{opacity:.4;cursor:not-allowed}
+  /* verify badges */
+  .vb{display:inline-block;font:700 9.5px/1.4 var(--mono);padding:2px 6px;border-radius:5px;text-transform:uppercase;letter-spacing:.5px;vertical-align:middle}
+  .vb.ok{background:rgba(52,211,153,.16);color:var(--v-ok);border:1px solid rgba(52,211,153,.4)}
+  .vb.inf{background:rgba(251,191,36,.14);color:var(--v-inf);border:1px solid rgba(251,191,36,.4)}
+  .vb.unk{background:rgba(138,151,184,.14);color:var(--v-unk);border:1px solid rgba(138,151,184,.4)}
+  /* recommendation */
+  .rec-empty{color:var(--mut);text-align:center;padding:40px 10px}
+  .rec-head{display:flex;gap:15px;align-items:center;flex-wrap:wrap}
+  .badge{font:800 26px/1 var(--mono);background:linear-gradient(135deg,rgba(69,183,255,.22),rgba(124,108,255,.18));
+    border:1px solid var(--accent);color:#cdebff;padding:12px 16px;border-radius:13px}
+  .badge.sm{font-size:16px;padding:7px 10px}
+  .rh-t{font-size:15px;font-weight:650} .rh-t small{display:block;color:var(--mut);font-weight:400;font-size:11.5px;margin-top:3px}
+  .why{background:rgba(69,183,255,.08);border-left:3px solid var(--accent);padding:10px 13px;border-radius:0 10px 10px 0;font-size:13px;margin:14px 0}
+  .oneitem{background:rgba(124,108,255,.1);border:1px solid rgba(124,108,255,.4);border-radius:10px;padding:9px 12px;font-size:12px;margin:10px 0}
+  table{width:100%;border-collapse:collapse;font-size:12.5px} th,td{text-align:left;padding:7px 9px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{color:var(--dim);font-weight:600;font-size:10px;text-transform:uppercase;letter-spacing:.6px}
+  td.p{font:12.5px var(--mono);color:var(--accent);white-space:nowrap}
+  .pill-v{font:12px var(--mono);color:#ffd9a0;background:rgba(255,180,80,.08);padding:1px 6px;border-radius:5px;word-break:break-word}
+  .rej{margin-top:12px;font-size:12.5px;color:var(--mut)} .rej b{color:var(--ink)}
+  .rej li{margin:4px 0} .rej code{color:var(--accent)}
+  .ask{background:rgba(251,191,36,.08);border:1px solid rgba(251,191,36,.35);border-radius:11px;padding:13px;margin-top:6px;font-size:13px}
+  .flag{font-size:11.5px;color:var(--warn);margin-top:12px;border-top:1px dashed var(--line);padding-top:10px}
+  /* learning lab */
+  .lab{display:grid;grid-template-columns:270px 1fr;gap:18px} @media(max-width:820px){.lab{grid-template-columns:1fr}}
+  .list{max-height:70vh;overflow:auto;border:1px solid var(--line);border-radius:12px}
+  .li{display:flex;align-items:center;gap:9px;padding:9px 12px;border-bottom:1px solid var(--line);cursor:pointer}
+  .li:hover{background:var(--card2)} .li.on{background:linear-gradient(90deg,rgba(69,183,255,.16),transparent)}
+  .li code{color:var(--accent);font-weight:700;font-size:13px;min-width:36px}
+  .li .d{font-size:12px;color:var(--mut);line-height:1.25}
+  .detail h3{margin:0 0 2px;font-size:20px;font-family:var(--mono)}
+  .kv{display:grid;grid-template-columns:150px 1fr;gap:3px 12px;font-size:13px;margin:12px 0}
+  .kv .k{color:var(--dim);font-size:11.5px;text-transform:uppercase;letter-spacing:.5px;padding-top:2px}
+  .chips .chip{display:inline-block;font:11.5px var(--mono);background:var(--card2);border:1px solid var(--line2);padding:3px 8px;border-radius:7px;margin:3px 5px 0 0;cursor:pointer}
+  .chip:hover{border-color:var(--accent)}
+  .vo{display:flex;align-items:center;gap:9px;background:rgba(0,0,0,.2);border:1px solid var(--line);border-radius:9px;padding:8px 10px;margin:6px 0;font-size:12.5px}
+  .vo .role{font:700 9.5px/1 var(--mono);padding:3px 6px;border-radius:5px;white-space:nowrap}
+  .role.d1{background:rgba(69,183,255,.16);color:var(--accent)} .role.d0{background:rgba(138,151,184,.14);color:var(--dim)}
+  .role.d4{background:rgba(248,113,113,.16);color:var(--bad)} .role.d2{background:rgba(52,211,153,.16);color:var(--good)}
+  /* simulation */
+  .pipe{display:grid;grid-template-columns:1fr 1fr 1fr 1.15fr;gap:0;align-items:stretch;margin-top:16px}
+  @media(max-width:860px){.pipe{grid-template-columns:1fr}}
+  .stage{background:var(--card2);border:1px solid var(--line);border-radius:13px;padding:13px;min-height:140px;display:flex;flex-direction:column;gap:7px}
+  .stage .lab2{font-size:10px;text-transform:uppercase;letter-spacing:1px;color:var(--dim)}
+  .stage .nm{font-weight:650;font-size:13.5px;display:flex;align-items:center;gap:7px}
+  .arrow{align-self:center;width:100%;height:3px;background:var(--line2);position:relative;z-index:1}
+  @media(max-width:860px){.arrow{display:none}}
+  .arrow .dot{position:absolute;top:50%;left:0;width:10px;height:10px;border-radius:50%;background:var(--accent);transform:translate(-50%,-50%);box-shadow:0 0 10px var(--accent);opacity:0}
+  .arrow.flow .dot{animation:flow 1s ease-in-out} @keyframes flow{0%{left:0;opacity:1}100%{left:100%;opacity:0}}
+  .arrow .cap{position:absolute;top:-20px;left:50%;transform:translateX(-50%);font:10.5px var(--mono);color:var(--mut);white-space:nowrap}
+  .mono-box{font:12.5px var(--mono);background:rgba(0,0,0,.32);border:1px solid var(--line);border-radius:8px;padding:8px 10px;word-break:break-word}
+  .calc-line{font:13px var(--mono);color:var(--good);background:rgba(52,211,153,.08);border:1px solid rgba(52,211,153,.25);border-radius:8px;padding:8px 10px;margin-top:6px}
+  .gauge-wrap{position:relative;width:160px;height:98px;margin:0 auto}
+  .gval{font:800 22px/1 var(--mono)} .gunit{font-size:11px;color:var(--mut);text-align:center}
+  .lamp{width:60px;height:60px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:15px;color:#06121f;margin:0 auto;transition:.35s}
+  .bar{width:100%;height:24px;border-radius:7px;background:rgba(0,0,0,.3);border:1px solid var(--line);overflow:hidden;position:relative}
+  .bar i{display:block;height:100%;transition:width .5s,background .5s} .bar span{position:absolute;inset:0;display:grid;place-items:center;font:700 12px var(--mono)}
+  .verdict{display:inline-flex;align-items:center;gap:6px;font-weight:700;font-size:12.5px;padding:4px 11px;border-radius:999px;margin-top:4px}
+  .verdict.ok{background:rgba(52,211,153,.15);color:var(--good)} .verdict.warn{background:rgba(251,191,36,.15);color:var(--warn)}
+  .verdict.crit{background:rgba(248,113,113,.15);color:var(--bad)} .verdict.info{background:rgba(96,165,250,.15);color:var(--info)}
+  .err{background:rgba(248,113,113,.1);border:1px solid rgba(248,113,113,.4);border-radius:9px;padding:9px 11px;color:#ffb4b4;font:12.5px var(--mono);word-break:break-word}
+  .note{font-size:11.5px;color:var(--dim);margin-top:10px}
+  .toggle{display:inline-flex;gap:6px;align-items:center;font-size:12px;color:var(--mut);cursor:pointer}
+  .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:11px;color:var(--mut);margin-top:8px}
+  .legend b{color:var(--ink)}
+  details summary{cursor:pointer;color:var(--accent);font-size:13px;padding:5px 0}
+  .hint{font-size:11px;color:var(--dim)}
+  .search{max-width:100%;margin-bottom:10px}
+</style>
+</head>
+<body>
+<header>
+  <div class="hrow">
+    <div class="logo"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="#06101f" stroke-width="2.2"><path d="M3 12h4l2 6 4-14 2 8h6"/></svg></div>
+    <div><h1>LSC Monitor Designer</h1><div class="sub">Source-backed module selection, learning &amp; simulation · LogStare Collector 2.4.4 · one monitoring item = one module · offline</div></div>
+  </div>
+  <div class="tabs" id="tabs">
+    <div class="tab on" data-v="design">① Monitor Designer</div>
+    <div class="tab" data-v="lab">② Module Learning Lab</div>
+    <div class="tab" data-v="sim">③ Simulation Studio</div>
+  </div>
+</header>
+
+<div class="wrap">
+  <!-- ============ DESIGNER ============ -->
+  <section class="view on" id="v-design">
+    <div class="grid2">
+      <div class="card">
+        <h2 class="sec">Describe the monitoring item</h2>
+        <p class="lead">One monitoring item measures <b>one metric</b> with <b>one module</b>. For several metrics, make several items. Answer what you can — paste an snmpwalk/snmpget and the tool reads the type for you.</p>
+
+        <label>What are you monitoring? (free text, optional)</label>
+        <input id="d-goal" placeholder="e.g. Isilon fan speed, cluster health, disk used %">
+
+        <label>What does the value look like?</label>
+        <div class="opts" id="d-rtype"></div>
+
+        <label>Is the data a single value, or must a row be found in a table first?</label>
+        <div class="opts" id="d-shape"></div>
+
+        <label>How many OIDs feed this one metric?</label>
+        <div class="opts" id="d-count"></div>
+
+        <label>Paste a real <code>snmpget</code> / <code>snmpwalk</code> line (optional — improves accuracy)</label>
+        <textarea id="d-walk" placeholder="SNMPv2-MIB::sysDescr.0 = STRING: ...
+ISILON-MIB::fanSpeed.1 = INTEGER: 9116
+or:  .1.3.6.1.4.1.12124.2.53.1.4.1 = Gauge32: 9116"></textarea>
+        <div style="margin-top:8px"><button class="btn" id="d-parse">Read the pasted value →</button> <span class="hint" id="d-parsed"></span></div>
+
+        <label>Your OID (optional, fills the config)</label>
+        <input id="d-oid" spellcheck="false" placeholder="1.3.6.1.4.1.12124.2.53.1.4.1">
+      </div>
+
+      <div class="card">
+        <h2 class="sec">Recommendation (exactly one module)</h2>
+        <div id="d-rec"><div class="rec-empty">Answer the questions on the left to get a single, source-checked module recommendation.</div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ LEARNING LAB ============ -->
+  <section class="view" id="v-lab">
+    <div class="card">
+      <h2 class="sec">Module Learning Lab — all 52 modules, from their source</h2>
+      <p class="lead">Every entry is built from the actual module JavaScript. <span class="vb ok">verified</span> = behaviour read directly from source · <span class="vb inf">inferred</span> = derived from the module's token/structure signature · <span class="vb unk">unknown</span> = not determinable without running LSC.</p>
+      <div class="lab">
+        <div>
+          <input class="search" id="l-search" placeholder="filter 52 modules…" spellcheck="false">
+          <div class="list" id="l-list"></div>
+        </div>
+        <div class="card detail" id="l-detail" style="background:var(--card2)"><div class="rec-empty">Pick a module on the left.</div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ SIMULATION STUDIO ============ -->
+  <section class="view" id="v-sim">
+    <div class="card">
+      <h2 class="sec">Simulation Studio — deterministic, source-accurate</h2>
+      <p class="lead">Enter real SNMP values and see exactly how the module transforms them, following the actual JavaScript. Verified for <b>GS01, GS03, ST01, ST02, DK04</b>. Values are your inputs — not random.</p>
+      <div class="opts" id="s-pick" style="max-width:560px"></div>
+
+      <div id="s-inputs" style="margin-top:16px"></div>
+
+      <div class="pipe">
+        <div class="stage">
+          <div class="lab2">Collector</div>
+          <div class="nm"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#45b7ff" stroke-width="2"><rect x="3" y="4" width="18" height="6" rx="1.5"/><rect x="3" y="14" width="18" height="6" rx="1.5"/></svg> LSC poll</div>
+          <div class="hint" id="s-op">SNMP operation</div>
+          <div class="mono-box" id="s-oidbox" style="font-size:11px">—</div>
+        </div>
+        <div class="arrow" id="s-a1"><span class="cap" id="s-cap1">SNMP</span><span class="dot"></span></div>
+        <div class="stage">
+          <div class="lab2">Device → raw</div>
+          <div class="nm" id="s-devnm">Device</div>
+          <div class="mono-box" id="s-raw">—</div>
+        </div>
+        <div class="arrow" id="s-a2"><span class="cap">module</span><span class="dot"></span></div>
+        <div class="stage">
+          <div class="lab2">Module processing</div>
+          <div class="nm"><span class="badge sm" id="s-badge">—</span></div>
+          <div class="modlogic hint" id="s-logic"></div>
+          <div id="s-calc"></div>
+        </div>
+        <div class="arrow" id="s-a3"><span class="cap">value objects</span><span class="dot"></span></div>
+        <div class="stage">
+          <div class="lab2">Monitor result</div>
+          <div id="s-widget" style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px"></div>
+          <div style="text-align:center"><span class="verdict info" id="s-verdict">—</span></div>
+        </div>
+      </div>
+
+      <div id="s-outputs" style="margin-top:16px"></div>
+      <div class="note" id="s-note"></div>
+    </div>
+  </section>
+</div>
+
+<script>
+"use strict";
+/* ========================================================================
+   SOURCE-BACKED MODULE KNOWLEDGE MODEL  (built from the extracted JS)
+   displayUsed roles (from Constants.class): 0 hidden · 1 displayed · 2 summed · 3 message · 4 ALERT-CHECK
+   param 8: 'conv' = scientificFormat conversion (mult@round e.g. 0.1@H1) ; 'map' = value:text mapping ; 'stmap' = required code:display mapping
+   ======================================================================== */
+const FAM={GS:"Generic SNMP",ST:"Status/health",CP:"CPU",ME:"Memory",DK:"Disk/volume",SS:"Session",CN:"Connections",TR:"Traffic",PS:"Process",IO:"Disk I/O",LA:"Load avg",PK:"Packet rate",SG:"Signature",PR:"Printer",UT:"Uptime",PT:"Port"};
+const ROLE={0:["hidden (reference)","d0"],1:["displayed","d1"],2:["displayed (summed)","d2"],3:["out message","d1"],4:["ALERT-CHECK","d4"]};
+
+/* helper to describe common param patterns */
+function P(n,role,detail,v){return {n,role,detail,v:v||"inf"};}
+
+/* Full DB. v: verification of the overall record. params: VERIFIED where read from source. */
+const MDB={
+ /* ---- VERIFIED (full source read) ---- */
+ GS03:{fam:"GS",t:"SNMP value — numeric",v:"ok",snmp:"GET on param3(+param4 tail), takes result[0]",shape:"scalar",ret:"number",calc:false,
+   purpose:"Read one numeric OID and report it as the monitoring value. Optional engineering-value conversion.",
+   params:[P(3,"Monitoring OID","SNMP GET target.","ok"),P(4,"Tail OID (optional)","Appended to param3 to point at the instance (e.g. .0); blank if param3 already ends in the index.","ok"),P(8,"Engineering conversion (optional)","scientificFormat `mult@round`, e.g. `0.1@H1` = ×0.1, half-up, 1 decimal. Blank = value unchanged.","ok")],
+   outputs:[["mv",1,"Monitoring value (converted if a format is set)"],["(raw)",0,"Raw value, hidden reference"]],
+   errors:["If the OID returns a STRING that is not an integer → throws lsc.module.value.type.not.number (so decimals like 35.5 fail)."],
+   limits:["No explicit ALERT-CHECK object → LSC alerts on the displayed value (mv). Pure GET: not for counters/rate, tables, or multi-OID."]},
+ GS01:{fam:"GS",t:"SNMP value — string (value→text map)",v:"ok",snmp:"GET on param3(+param4 tail), result[0]",shape:"scalar",ret:"string",calc:false,
+   purpose:"Read one OID as text; optionally rewrite exact values to friendlier text. Alert checking uses the RAW value.",
+   params:[P(3,"Monitoring OID","SNMP GET target.","ok"),P(4,"Tail OID (optional)","Instance suffix.","ok"),P(8,"Value→text mapping (optional)","`raw:text,raw2:text2`. Exact match on the raw value; unmatched values pass through unchanged. Non-pair entries are ignored.","ok")],
+   outputs:[["mv",1,"Mapped text (or raw if no match)"],["(raw)",0,"Raw value, hidden"],["(alert)",4,"ALERT-CHECK = the RAW value, not the mapped text"]],
+   errors:["None thrown for an unmatched value (it passes through)."],
+   limits:["Alerting compares the RAW value, so write alert rules against raw codes, not the display text."]},
+ ST01:{fam:"ST",t:"Status — direct OID + code mapping",v:"ok",snmp:"GET-style on param3(+param4 tail), result[0]",shape:"scalar",ret:"status",calc:false,
+   purpose:"Read one status OID and translate the numeric code to readable text for display; alert on the raw code.",
+   params:[P(3,"Status OID","The status/health OID.","ok"),P(4,"Tail OID (optional)","Instance suffix appended to param3.","ok"),P(8,"Status mapping (REQUIRED)","`code:display,...` e.g. `3:OK,4:WARNING,5:CRITICAL`. Every entry MUST be code:value or the module throws a setup error. Unmatched code is shown raw.","ok")],
+   outputs:[["st",1,"Mapped status text"],["(raw)",0,"Raw code, hidden"],["(alert)",4,"ALERT-CHECK = raw numeric code"]],
+   errors:["If any mapping entry is not in code:value form → throws lsc.module.parameter.setup.error."],
+   limits:["Displayed value is text; the ALERT-CHECK value is the numeric code — set alert thresholds on the code (e.g. alert when ≥ warning code)."]},
+ ST02:{fam:"ST",t:"Status — find table row by name, then read status",v:"ok",snmp:"walk param3 (name column); snmpgetOnErrorWalk the status OID at the matched index",shape:"table",ret:"status",calc:false,
+   purpose:"Find the table row whose name column matches your string, then read the status column at that same index and map the code.",
+   params:[P(3,"Name/index column OID","Walked to find the row (param3::SNMP list and param3::VAR string).","ok"),P(4,"Match string","The row name to find (exact, via getSuffixOid).","ok"),P(5,"Status column OID","Base OID; the matched index suffix is appended, then read.","ok"),P(8,"Status mapping (REQUIRED)","`code:display,...`; same rule as ST01.","ok")],
+   outputs:[["sp",1,"Mapped status text"],["(raw)",0,"Raw code, hidden"],["(alert)",4,"ALERT-CHECK = raw code"]],
+   errors:["No row matches the string → throws lsc.module.matching.not.found.","Status OID missing at the matched index → throws SnmpNoSuchObject.","Mapping not code:value → setup error."],
+   limits:["Use when the instance index is not fixed and must be located by a name column."]},
+ DK04:{fam:"DK",t:"Disk/volume % from two OIDs",v:"ok",snmp:"GET param3 and param4, each result[0]",shape:"two-oid",ret:"percent",calc:true,
+   purpose:"Compute a usage percentage from two capacity OIDs, using one of three formulas.",
+   params:[P(3,"Value OID 1","total (type 1) / used (type 2,3).","ok"),P(4,"Value OID 2","free (type 1,2) / total (type 3).","ok"),P(5,"Calculation type (REQUIRED)","1 = (total−free)/total×100 · 2 = used/(used+free)×100 · 3 = used/total×100.","ok"),P(8,"Engineering conversion (optional)","Applied to the % result.","ok")],
+   outputs:[["dp",1,"Usage % (computed)"],["dt/du",1,"Value 1 (total or used), displayed"],["da/dt",1,"Value 2 (free or total), displayed"]],
+   errors:["Either value ≤ 0 (after parseFloat) → throws 'value negative or zero' (guards divide-by-zero)."],
+   limits:["No explicit ALERT-CHECK object → LSC alerts on the displayed % (dp). For used÷total×100 use type 3 with param3=used, param4=total."]},
+ /* ---- GS family (inferred from structure, except above) ---- */
+ GS02:{fam:"GS",t:"SNMP string — table match + value→text map",v:"inf",snmp:"walk param3; snmpwalkOnErrorGet value column",shape:"table",ret:"string",calc:false,
+   purpose:"Find a table row by name, read the value column, optionally map it to text. Alert on raw.",
+   params:[P(3,"Name column OID","Walked.","inf"),P(4,"Match string","Row name.","inf"),P(5,"Value column OID","Read at matched index.","inf"),P(7,"(extra)","Secondary parameter.","unk"),P(8,"Value→text mapping","raw:text.","inf")],
+   outputs:[["mv",1,"Mapped text"],["(raw)",0,"Raw"],["(alert)",4,"ALERT-CHECK = raw"]],errors:["Match not found; mapping errors."],limits:["Table variant of GS01."]},
+ GS04:{fam:"GS",t:"SNMP numeric — table match (NOT a plain enum map)",v:"ok",snmp:"walk param3 (name column); snmpwalkOnErrorGet value OID at matched index",shape:"table",ret:"number",calc:false,
+   purpose:"Find the row whose name column matches your string, then read the NUMERIC value column at that index. Optional conversion. This is table lookup + suffix matching — not a simple code→number conversion.",
+   params:[P(3,"Name/index column OID","Walked to find the row.","ok"),P(4,"Match string","Row name to match.","ok"),P(5,"Value column OID","Base OID; matched index suffix appended, then read.","ok"),P(8,"Engineering conversion (optional)","scientificFormat on the value.","ok")],
+   outputs:[["mv",1,"Numeric value at the matched row"],["(raw)",0,"Raw, hidden"]],
+   errors:["No match → lsc.module.matching.not.found.","Value OID missing at index → SnmpNoSuchObject."],
+   limits:["Use when the numeric value's index must be found by a name column (e.g. a named sensor in a table)."]},
+ GS05:{fam:"GS",t:"SNMP numeric — sum of several OIDs",v:"inf",snmp:"GET param3..param7 (as set)",shape:"multi-oid",ret:"number",calc:false,
+   purpose:"Read up to five numeric OIDs and report their sum.",
+   params:[P(3,"OID 1","","inf"),P(4,"OID 2","","inf"),P(5,"OID 3 (opt)","","inf"),P(6,"OID 4 (opt)","","inf"),P(7,"OID 5 (opt)","","inf"),P(8,"Conversion (opt)","","inf")],
+   outputs:[["mv",1,"Sum"],["(raw)",0,"Reference"]],errors:[],limits:["All OIDs must be numeric scalars."]},
+ GS06:{fam:"GS",t:"SNMP value — string, no mapping/unit",v:"inf",snmp:"GET param3(+param4)",shape:"scalar",ret:"string",calc:false,
+   purpose:"Read one OID as text and report it directly (single output).",
+   params:[P(3,"Monitoring OID","","inf"),P(4,"Tail OID (opt)","","inf")],
+   outputs:[["mv",1,"Raw text value"]],errors:[],limits:["Simplest string read; no param8."]},
+ GS07:{fam:"GS",t:"SNMP numeric — relative instance position",v:"inf",snmp:"param3(+param4) list",shape:"scalar/list",ret:"number",calc:false,
+   purpose:"Read a numeric value selected by a relative position within the instance column.",
+   params:[P(3,"Monitoring OID","","inf"),P(4,"Tail OID (opt)","","inf"),P(5,"Position","Relative index within the returned list.","inf"),P(8,"Conversion (opt)","","inf")],
+   outputs:[["mv",1,"Value at position"],["(raw)",0,"Reference"]],errors:[],limits:["Position must exist in the walk result."]},
+ GS09:{fam:"GS",t:"SNMP value — binary",v:"inf",snmp:"param3(+param4)",shape:"scalar",ret:"binary",calc:false,
+   purpose:"Read a binary/opaque OID value.",
+   params:[P(3,"Monitoring OID","","inf"),P(4,"Tail OID (opt)","","inf"),P(5,"(opt)","","unk"),P(6,"(opt)","","unk"),P(8,"Mapping/label","","inf")],
+   outputs:[["mv",1,"Value"],["(raw)",0,"Raw"],["(alert)",4,"ALERT-CHECK"]],errors:[],limits:["Binary handling; confirm format on the device."]},
+ GS10:{fam:"GS",t:"Usage % — table match + calculation",v:"inf",snmp:"walk param3; snmpwalkOnErrorGet",shape:"table",ret:"percent",calc:true,
+   purpose:"Find a row by name, read value(s), and compute a usage % via a calc division.",
+   params:[P(3,"Name column OID","","inf"),P(4,"Match string","","inf"),P(5,"Value column OID","","inf"),P(6,"Calc division","","inf"),P(7,"(extra)","","unk"),P(8,"Conversion (opt)","","inf")],
+   outputs:[["mv",1,"Usage %"],["v1",1,"Value 1"],["v2",1,"Value 2"]],errors:["Match not found; divide-by-zero guards likely."],limits:["Table equivalent of a 2-value % calc."]},
+ /* ---- ST already above. Others: compact inferred ---- */
+ CP01:{fam:"CP",t:"CPU % — direct OID",v:"inf",snmp:"GET param3(+param4)",shape:"scalar",ret:"number",calc:true,params:[P(3,"CPU % OID"),P(4,"Tail OID (opt)"),P(8,"Conversion (opt)")],outputs:[["mv",1,"CPU %"],["(raw)",0,"Raw"]],purpose:"Read a CPU-utilisation OID directly.",errors:[],limits:["Direct read."]},
+ CP02:{fam:"CP",t:"CPU % — 1 of 3 OIDs",v:"inf",snmp:"GET param3/4/5",shape:"multi-oid",ret:"number",calc:false,params:[P(3,"CPU OID 1"),P(4,"CPU OID 2"),P(5,"CPU OID 3"),P(8,"Conversion (opt)")],outputs:[["mv",1,"CPU %"]],purpose:"Three CPU OIDs; one analysed.",errors:[],limits:[]},
+ CP03:{fam:"CP",t:"CPU % — 4 raw tick counters (delta)",v:"inf",snmp:"GET param3..6",shape:"multi-oid",ret:"number",calc:true,params:[P(3,"ssCpuRawUser"),P(4,"ssCpuRawNice"),P(5,"ssCpuRawSystem"),P(6,"ssCpuRawIdle"),P(8,"Conversion (opt)")],outputs:[["mv",1,"CPU %"]],purpose:"Compute CPU% from 4 raw tick counters vs the previous poll.",errors:[],limits:["Needs previous poll (stateful counter)."]},
+ CP04:{fam:"CP",t:"CPU % — match interface name",v:"inf",snmp:"walk+match",shape:"table",ret:"number",calc:false,params:[P(3,"Name column OID"),P(4,"Match string"),P(5,"Value column OID"),P(8,"Conversion (opt)")],outputs:[["mv",1,"CPU %"]],purpose:"Find a named interface/row and read its CPU%.",errors:["Match not found."],limits:[]},
+ CP05:{fam:"CP",t:"CPU % — 3 cycle counters (delta)",v:"inf",snmp:"GET param3/4/5",shape:"multi-oid",ret:"number",calc:true,params:[P(3,"total cycles"),P(4,"idle cycles"),P(5,"sleep cycles"),P(8,"Conversion (opt)")],outputs:[["mv",1,"CPU %"]],purpose:"Compute CPU% from cycle counters vs previous poll.",errors:[],limits:["Stateful."]},
+ ME01:{fam:"ME",t:"Memory % — direct OID",v:"inf",snmp:"GET param3(+param4)",shape:"scalar",ret:"number",calc:true,params:[P(3,"Memory % OID"),P(4,"Tail OID (opt)"),P(8,"Conversion (opt)")],outputs:[["mv",1,"Memory %"],["(raw)",0,"Raw"]],purpose:"Read a memory-utilisation OID directly.",errors:[],limits:[]},
+ ME02:{fam:"ME",t:"Memory % — from 2 capacity OIDs",v:"inf",snmp:"GET param3 & param4",shape:"two-oid",ret:"percent",calc:true,params:[P(3,"Capacity OID 1"),P(4,"Capacity OID 2"),P(7,"Calc division"),P(8,"Conversion (opt)")],outputs:[["mv",1,"Memory %"],["v1",1,"Value 1"],["v2",1,"Value 2"]],purpose:"Compute memory% from two capacity OIDs.",errors:["Divide-by-zero guard likely."],limits:["Memory analogue of DK04 (calc param is 7 here)."]},
+ ME03:{fam:"ME",t:"Memory % — match interface",v:"inf",snmp:"walk+match",shape:"table",ret:"number",calc:false,params:[P(3,"Name column OID"),P(4,"Match string"),P(5,"Value column OID"),P(8,"Conversion (opt)")],outputs:[["mv",1,"Memory %"]],purpose:"Find a named row, read its memory%.",errors:["Match not found."],limits:[]},
+ ME04:{fam:"ME",t:"Memory % — match name + calc",v:"inf",snmp:"walk+match",shape:"table",ret:"percent",calc:true,params:[P(3,"Name column OID"),P(4,"Match string"),P(5,"Value col A"),P(6,"Value col B"),P(7,"Calc division"),P(8,"Conversion (opt)")],outputs:[["mv",1,"Memory %"],["v1",1,"A"],["v2",1,"B"]],purpose:"Find a named row and compute memory% from two of its columns.",errors:["Match not found; divide-by-zero."],limits:[]},
+ ME05:{fam:"ME",t:"Memory % — 4 capacity OIDs",v:"inf",snmp:"GET param3..6",shape:"multi-oid",ret:"percent",calc:true,params:[P(3,"total"),P(4,"free"),P(5,"buffer"),P(6,"cache"),P(8,"Conversion (opt)")],outputs:[["mv",1,"Memory %"]],purpose:"Compute memory% from total/free/buffer/cache.",errors:[],limits:[]},
+ DK01:{fam:"DK",t:"Volume % — direct OID",v:"inf",snmp:"GET param3(+param4)",shape:"scalar",ret:"number",calc:true,params:[P(3,"Volume % OID"),P(4,"Tail OID (opt)"),P(8,"Conversion (opt)")],outputs:[["mv",1,"Volume %"],["(raw)",0,"Raw"]],purpose:"Read a volume-utilisation OID directly.",errors:[],limits:["Device must already expose a %; else use DK04."]},
+ DK02:{fam:"DK",t:"Disk % — match volume name + calc",v:"inf",snmp:"walk+match",shape:"table",ret:"percent",calc:true,params:[P(3,"Volume-name column OID"),P(4,"Match string"),P(5,"Value col A"),P(6,"Value col B"),P(7,"Calc division"),P(8,"Conversion (opt)")],outputs:[["mv",1,"Disk %"],["v1",1,"A"],["v2",1,"B"]],purpose:"Find a volume by name and compute its usage %.",errors:["Match not found; divide-by-zero."],limits:[]},
+ DK03:{fam:"DK",t:"Disk % — match interface",v:"inf",snmp:"walk+match",shape:"table",ret:"number",calc:false,params:[P(3,"Name column OID"),P(4,"Match string"),P(5,"Value column OID"),P(8,"Conversion (opt)")],outputs:[["mv",1,"Disk %"]],purpose:"Find a named row, read its volume%.",errors:["Match not found."],limits:[]},
+ SS01:{fam:"SS",t:"Session count — direct OID",v:"inf",snmp:"GET param3(+param4)",shape:"scalar",ret:"number",calc:false,params:[P(3,"Session-count OID"),P(4,"Tail OID (opt)"),P(8,"Conversion (opt)")],outputs:[["mv",1,"Sessions"],["(raw)",0,"Raw"]],purpose:"Read a session-count OID directly.",errors:[],limits:[]},
+ SS02:{fam:"SS",t:"Session count — 1 of 3 OIDs",v:"inf",snmp:"GET param3/4/5",shape:"multi-oid",ret:"number",calc:false,params:[P(3,"OID 1"),P(4,"OID 2"),P(5,"OID 3"),P(8,"Conversion (opt)")],outputs:[["mv",1,"Sessions"]],purpose:"Three session OIDs; one analysed.",errors:[],limits:[]},
+ SS03:{fam:"SS",t:"Session count — match interface",v:"inf",snmp:"walk+match",shape:"table",ret:"number",calc:false,params:[P(3,"Name column OID"),P(4,"Match string"),P(5,"Value column OID"),P(8,"Conversion (opt)")],outputs:[["mv",1,"Sessions"]],purpose:"Find a named row, read its session count.",errors:["Match not found."],limits:[]},
+ SS04:{fam:"SS",t:"Session count — counter delta, match",v:"inf",snmp:"walk+match",shape:"table",ret:"number",calc:true,params:[P(3,"Name column OID"),P(4,"Match string"),P(5,"Counter column OID"),P(8,"Conversion (opt)")],outputs:[["mv",1,"Δ sessions"]],purpose:"Counter difference vs previous poll for a matched row.",errors:["Match not found."],limits:["Stateful (needs previous value)."]},
+ CN01:{fam:"CN",t:"Connection count — direct OID",v:"inf",snmp:"GET param3(+param4)",shape:"scalar",ret:"number",calc:false,params:[P(3,"Connection-count OID"),P(4,"Tail OID (opt)"),P(8,"Conversion (opt)")],outputs:[["mv",1,"Connections"],["(raw)",0,"Raw"]],purpose:"Read a connection-count OID directly.",errors:[],limits:[]},
+ CN02:{fam:"CN",t:"Connection count — match interface",v:"inf",snmp:"walk+match",shape:"table",ret:"number",calc:false,params:[P(3,"Name column OID"),P(4,"Match string"),P(5,"Value column OID"),P(8,"Conversion (opt)")],outputs:[["mv",1,"Connections"]],purpose:"Find a named interface, read its connections.",errors:["Match not found."],limits:[]},
+ CN03:{fam:"CN",t:"Connection count — sum of matches",v:"inf",snmp:"walk+match",shape:"table",ret:"number",calc:true,params:[P(3,"Name column OID"),P(4,"Match string"),P(5,"Value column OID"),P(8,"Conversion (opt)")],outputs:[["mv",1,"Σ connections"]],purpose:"Sum connections over all matching interfaces.",errors:["Match not found."],limits:[]},
+ CN04:{fam:"CN",t:"Connection count — 2-string match filter",v:"inf",snmp:"walk+match",shape:"table",ret:"number",calc:false,params:[P(3,"Name column OID"),P(4,"Match string 1"),P(5,"Value column OID"),P(6,"Match string 2"),P(7,"(extra)"),P(8,"Conversion (opt)")],outputs:[["mv",1,"Connections"]],purpose:"Narrow matching with two name strings.",errors:["Match not found."],limits:[]},
+ TR01:{fam:"TR",t:"Traffic bytes — delta, match interface",v:"inf",snmp:"walk+match",shape:"table",ret:"number",calc:true,params:[P(3,"ifName/descr column OID"),P(4,"Match string"),P(5,"byte-counter column OID"),P(6,"(extra)"),P(8,"Conversion (opt)")],outputs:[["mv",1,"Δ bytes / rate"]],purpose:"Counter difference of a matched interface's byte counter.",errors:["Match not found."],limits:["Stateful counter."]},
+ TR02:{fam:"TR",t:"Traffic packets — delta, match interface",v:"inf",snmp:"walk+match",shape:"table",ret:"number",calc:true,params:[P(3,"ifName column OID"),P(4,"Match string"),P(5,"packet-counter column OID"),P(6,"(extra)"),P(8,"Conversion (opt)")],outputs:[["mv",1,"Δ packets"]],purpose:"Counter difference of a matched interface's packet counter.",errors:["Match not found."],limits:["Stateful."]},
+ TR03:{fam:"TR",t:"Traffic bytes — delta, in+out OID",v:"inf",snmp:"GET param3 & param4",shape:"two-oid",ret:"number",calc:true,params:[P(3,"Inbound byte counter OID"),P(4,"Outbound byte counter OID"),P(8,"Conversion (opt)")],outputs:[["mv",1,"Δ bytes"]],purpose:"Counter difference of a fixed in+out byte pair.",errors:[],limits:["Stateful; expects Counter OIDs."]},
+ TR04:{fam:"TR",t:"Traffic packets — delta, in+out OID",v:"inf",snmp:"GET param3 & param4",shape:"two-oid",ret:"number",calc:true,params:[P(3,"Inbound packet OID"),P(4,"Outbound packet OID"),P(8,"Conversion (opt)")],outputs:[["mv",1,"Δ packets"]],purpose:"Counter difference of a fixed in+out packet pair.",errors:[],limits:["Stateful."]},
+ TR05:{fam:"TR",t:"Traffic bytes — sum of matches",v:"inf",snmp:"walk+match",shape:"table",ret:"number",calc:true,params:[P(3,"ifName column OID"),P(4,"Match string"),P(5,"byte-counter column OID"),P(6,"(extra)"),P(8,"Conversion (opt)")],outputs:[["mv",1,"Σ Δ bytes"]],purpose:"Sum byte-counter deltas over all matching interfaces.",errors:["Match not found."],limits:["Stateful."]},
+ TR06:{fam:"TR",t:"Traffic bytes — 2-string match",v:"inf",snmp:"walk+match",shape:"table",ret:"number",calc:true,params:[P(1,"(flag)"),P(3,"ifName column OID"),P(4,"Match string 1"),P(5,"byte column OID"),P(6,"Match string 2"),P(7,"(extra)"),P(8,"Conversion (opt)")],outputs:[["mv",1,"Δ bytes"]],purpose:"Two-string narrowed interface byte delta.",errors:["Match not found."],limits:["Stateful."]},
+ TR07:{fam:"TR",t:"Traffic bytes — grand total of a column",v:"inf",snmp:"GET/walk param3 & param4",shape:"two-oid",ret:"number",calc:true,params:[P(3,"Inbound column OID"),P(4,"Outbound column OID"),P(8,"Conversion (opt)")],outputs:[["mv",1,"Σ bytes"]],purpose:"Grand total of an in/out byte column.",errors:[],limits:["Stateful."]},
+ TR08:{fam:"TR",t:"Traffic bytes — delta match (variant)",v:"inf",snmp:"walk+match",shape:"table",ret:"number",calc:true,params:[P(3,"ifName column OID"),P(4,"Match string"),P(5,"byte column OID"),P(6,"(extra)"),P(8,"Conversion (opt)")],outputs:[["mv",1,"Δ bytes"]],purpose:"Variant interface byte delta.",errors:["Match not found."],limits:["Stateful."]},
+ PS01:{fam:"PS",t:"Process count — match interface",v:"inf",snmp:"walk+match",shape:"table",ret:"number",calc:false,params:[P(3,"Name column OID"),P(4,"Match string"),P(5,"Value column OID"),P(8,"Conversion (opt)")],outputs:[["mv",1,"Process count"]],purpose:"Find a named row, read process count.",errors:["Match not found."],limits:[]},
+ PS02:{fam:"PS",t:"Process count — regex over names",v:"inf",snmp:"walk param3",shape:"table",ret:"number",calc:false,params:[P(3,"Process-name column OID"),P(4,"Regex"),P(8,"Conversion (opt)")],outputs:[["mv",1,"Matching count"]],purpose:"Count processes whose name matches a regular expression.",errors:[],limits:["Regex over the walked name column."]},
+ IO01:{fam:"IO",t:"Disk I/O rate — delta, match device",v:"inf",snmp:"walk+match",shape:"table",ret:"number",calc:true,params:[P(3,"Device-name column OID"),P(4,"Match string"),P(5,"read/write counter OID"),P(6,"(extra)"),P(8,"Conversion (opt)")],outputs:[["mv",1,"I/O rate"]],purpose:"Read/write byte delta over elapsed time for a matched device.",errors:["Match not found."],limits:["Stateful."]},
+ LA01:{fam:"LA",t:"Load average — 1 of 3 OIDs",v:"inf",snmp:"GET param3/4/5",shape:"multi-oid",ret:"number",calc:false,params:[P(3,"Load OID 1"),P(4,"Load OID 2"),P(5,"Load OID 3"),P(8,"Conversion (opt)")],outputs:[["mv",1,"Load avg"]],purpose:"Three load-average OIDs; one analysed.",errors:[],limits:[]},
+ PK01:{fam:"PK",t:"Packet rate — generated/total delta",v:"inf",snmp:"GET param3 & param4",shape:"two-oid",ret:"number",calc:true,params:[P(3,"Generated-packets OID"),P(4,"Total-packets OID"),P(8,"Conversion (opt)")],outputs:[["mv",1,"Packet rate"]],purpose:"Packet occurrence rate from generated vs total counter deltas.",errors:[],limits:["Stateful."]},
+ SG01:{fam:"SG",t:"Signature version — direct OID",v:"inf",snmp:"GET param3(+param4)",shape:"scalar",ret:"string",calc:false,params:[P(3,"Signature-version OID"),P(4,"Tail OID (opt)")],outputs:[["mv",1,"Signature version"]],purpose:"Read a signature/definition version string.",errors:[],limits:["Single output."]},
+ SG02:{fam:"SG",t:"Signature version — SQL/custom",v:"unk",snmp:"(custom)",shape:"other",ret:"string",calc:false,params:[P(2,"(param)"),P(3,"(param)"),P(4,"(param)"),P(5,"(param)"),P(8,"(param)")],outputs:[["mv",1,"Value"]],purpose:"Signature handling via SQL/custom logic.",errors:[],limits:["Behaviour not fully determinable from source without DB context."]},
+ PR01:{fam:"PR",t:"Printer — average pages",v:"unk",snmp:"walk param-driven",shape:"other",ret:"number",calc:false,params:[P(3,"(param)")],outputs:[["mv",1,"Avg pages"]],purpose:"Average printed pages.",errors:[],limits:["Minimal/legacy; confirm before use."]},
+ PR02:{fam:"PR",t:"Printer — status monitor",v:"inf",snmp:"walk+match",shape:"table",ret:"status",calc:false,params:[P(3,"Name column OID"),P(4,"Match string"),P(5,"Status column OID"),P(6,"(extra)"),P(7,"(extra)"),P(8,"Mapping")],outputs:[["mv",1,"Printer status"]],purpose:"Printer status via table match.",errors:["Match not found."],limits:[]},
+ UT01:{fam:"UT",t:"sysUpTime — reboot detection",v:"inf",snmp:"walk param-driven",shape:"scalar",ret:"number",calc:true,params:[P(3,"sysUpTime OID"),P(4,"(param)"),P(5,"(param)"),P(6,"(param)"),P(8,"Label/conversion")],outputs:[["mv",1,"Uptime / reboot flag"]],purpose:"Detect a reboot by comparing sysUpTime to the previous poll.",errors:[],limits:["Stateful."]},
+ PT01:{fam:"PT",t:"Port reachability",v:"inf",snmp:"TCP/UDP port check (not SNMP value)",shape:"other",ret:"status",calc:false,params:[P(1,"Host/flag"),P(2,"Port"),P(3,"Port"),P(4,"Port"),P(5,"Port"),P(6,"Port"),P(7,"Port"),P(8,"Label")],outputs:[["mv",1,"Port up/down"]],purpose:"Check whether TCP/UDP ports are reachable.",errors:[],limits:["Not an SNMP value module."]}
+};
+
+/* ============ RECOMMENDATION ENGINE (rule-based, single module) ============ */
+/* inputs: {ret:number|status|string|percent|counter|unknown, shape:scalar|table|two|multi|unknown, count:one|multi|unknown} */
+function recommend(inp){
+  const reasons=[], rejected=[];
+  const need=[];
+  if(inp.ret==="unknown") need.push("the value type (number / status code / text / a % you must compute / a counter)");
+  if(inp.shape==="unknown") need.push("whether it is a single value or a row you must find by name in a table");
+  if(inp.ret==="percent" && inp.count!=="multi") need.push("that you have TWO OIDs (used and total) for the percentage");
+  if(need.length) return {ask:need};
+
+  let mod=null;
+  if(inp.ret==="percent"){
+    // computed percentage from two OIDs
+    if(inp.shape==="table"){mod="DK02"; reasons.push("A % that must be computed AND the row is found by name in a table → DK02 (match a volume by name, then compute). ME04 is the memory-named equivalent.");}
+    else {mod="DK04"; reasons.push("A % you compute from two OIDs (used & total) → DK04 with calculation type 3 (used÷total×100). DK04 reads both OIDs and guards divide-by-zero.");
+      rejected.push(["GS03","reads only one OID and does not calculate a ratio."]);
+      rejected.push(["ME02","same idea but its calc parameter is 7; use it when the values are memory capacities and you prefer memory naming."]);}
+  }
+  else if(inp.ret==="status"){
+    if(inp.shape==="table"){mod="ST02"; reasons.push("A status code whose row must be located by a name column → ST02 (find row by name, read the status column, map the code).");
+      rejected.push(["ST01","only works when the status OID's instance index is fixed/known — it cannot search a table."]);}
+    else {mod="ST01"; reasons.push("A single status code at a known OID → ST01. It maps the code to text for display and keeps the raw code for alert checking (param 8 = required `code:display` mapping).");
+      rejected.push(["ST02","adds table-row matching you don't need for a fixed OID."]);
+      rejected.push(["GS04","is for a NUMERIC value located in a table, not a status mapping."]);}
+  }
+  else if(inp.ret==="counter"){
+    if(inp.shape==="two"){mod="TR03"; reasons.push("A pair of ever-increasing byte counters (in+out) at fixed OIDs → TR03 (counter delta). Use TR04 for packet counters.");}
+    else if(inp.shape==="table"){mod="TR01"; reasons.push("A byte counter whose interface row is found by name → TR01 (match interface, counter delta). TR02 for packets, IO01 for disk read/write, SS04 for sessions.");}
+    else {return {none:"No generic single-scalar counter-rate module exists. Either use a traffic/IO/session delta module that matches your metric (TR0x, IO01, SS04, PK01), OR monitor the raw counter with GS03 and compute the rate in LSC. Confirm against your device."};}
+    reasons.push("Counter modules compare to the previous poll, so the first poll has no value (stateful).");
+    rejected.push(["GS03","reads the raw counter only; it does not compute a per-interval rate."]);
+  }
+  else if(inp.ret==="string"){
+    if(inp.shape==="table"){mod="GS02"; reasons.push("Text whose row is found by name → GS02 (match a row, read the value column, optional value→text map). GS01 cannot search a table.");}
+    else {mod="GS01"; reasons.push("A single text OID → GS01. It can rewrite values to friendly text (param 8 `raw:text`), and alert-checks the RAW value. Use GS06 if you want the plain value with no mapping.");
+      rejected.push(["GS06","simpler — single output, no mapping; choose it if you never need value→text rewriting."]);}
+  }
+  else { // number
+    if(inp.shape==="table"){mod="GS04"; reasons.push("A number whose instance index must be found by a name column → GS04 (match the row, read the numeric value column, optional engineering conversion).");
+      rejected.push(["GS03","can't search a table; it needs the exact OID/index."]);}
+    else if(inp.shape==="multi"||inp.count==="multi"){mod="GS05"; reasons.push("Several numeric OIDs combined into one metric → GS05 (sum of up to five OIDs). If instead you must divide two values for a %, choose DK04.");
+      rejected.push(["GS03","reads only one OID."]);}
+    else {mod="GS03"; reasons.push("A single numeric value at a known OID → GS03. Optional engineering conversion via param 8 (`mult@round`, e.g. `0.1@H1`). It reports the number and keeps a hidden raw copy.");
+      rejected.push(["GS04","adds table-row matching you don't need for a fixed OID."]);
+      rejected.push(["DK04","only when you must divide two OIDs into a percentage."]);}
+  }
+  return {mod, reasons, rejected};
+}
+
+/* ============ param8 scientific conversion (verified bytecode semantics) ============ */
+function applyConv(value, fmt){
+  // fmt: "<mult>@<round>" ; round starts with U(up)/D(down/floor)/H(half-up) + decimals
+  if(fmt===undefined||fmt===null||fmt==="")return {out:value, steps:["no conversion format → value unchanged"]};
+  const steps=[]; let num=parseFloat(value);
+  if(isNaN(num))return {out:value, steps:["value not numeric → conversion skipped"]};
+  const parts=String(fmt).split("@");
+  const mult=parts[0]!==undefined&&parts[0]!==""?parseFloat(parts[0]):1;
+  if(!isNaN(mult)){num=num*mult; steps.push(`× ${mult} = ${num}`);}
+  if(parts[1]){
+    const m=parts[1].match(/^([UDH])(\d+)/);
+    if(m){const mode=m[1],dec=parseInt(m[2],10);const f=Math.pow(10,dec);
+      if(mode==="U")num=Math.ceil(num*f)/f; else if(mode==="D")num=Math.floor(num*f)/f; else num=Math.round(num*f)/f;
+      steps.push(`round ${mode==="U"?"UP":mode==="D"?"DOWN":"HALF-UP"} to ${dec} dp = ${num}`);}
+  }
+  return {out:(Math.round(num*1e6)/1e6)+"", steps};
+}
+
+/* ============ UI wiring ============ */
+const $=s=>document.querySelector(s), $$=s=>document.querySelectorAll(s);
+$$(".tab").forEach(t=>t.onclick=()=>{$$(".tab").forEach(x=>x.classList.remove("on"));t.classList.add("on");
+  $$(".view").forEach(v=>v.classList.remove("on"));$("#v-"+t.dataset.v).classList.add("on");});
+
+/* ---- Designer option groups ---- */
+const RT=[["number","Number","gauge: RPM, °C, W, count"],["status","Status code","enum 0/1/2…"],["string","Text","model, firmware, word"],["percent","% to compute","from used & total"],["counter","Counter","ever-increasing bytes/pkts"],["unknown","Not sure","paste snmpwalk ↓"]];
+const SH=[["scalar","Single value","OID instance is known"],["table","Find row by name","search a table column"],["unknown","Not sure",""]];
+const CN=[["one","One OID",""],["multi","Several OIDs",""],["unknown","Not sure",""]];
+const DST={ret:"unknown",shape:"unknown",count:"unknown"};
+function optGroup(host,arr,key){
+  $(host).innerHTML=arr.map(o=>`<div class="opt ${DST[key]===o[0]?'on':''}" data-k="${o[0]}"><b>${o[1]}</b>${o[2]?`<small>${o[2]}</small>`:''}</div>`).join("");
+  $$(host+" .opt").forEach(e=>e.onclick=()=>{DST[key]=e.dataset.k;optGroup(host,arr,key);renderDrec();});
+}
+optGroup("#d-rtype",RT,"ret");optGroup("#d-shape",SH,"shape");optGroup("#d-count",CN,"count");
+
+/* snmpwalk parser */
+$("#d-parse").onclick=()=>{
+  const t=$("#d-walk").value.trim(); if(!t){$("#d-parsed").textContent="paste a line first";return;}
+  const line=t.split("\n").find(l=>l.includes("="))||t;
+  const oidm=line.match(/(\.?\d+(?:\.\d+){5,})/); if(oidm&&!$("#d-oid").value)$("#d-oid").value=oidm[1].replace(/^\./,"");
+  let ret="unknown", why="";
+  if(/Counter(32|64)/i.test(line)){ret="counter";why="Counter → rate module";}
+  else if(/Gauge(32|64)?:|INTEGER:\s*-?\d+/i.test(line)){ret="number";why="numeric Gauge/Integer";}
+  else if(/STRING:|DisplayString|OCTET/i.test(line)){ret="string";why="text/STRING";}
+  else if(/Timeticks/i.test(line)){ret="number";why="Timeticks (numeric)";}
+  // enum heuristic: small integer with a name hint
+  if(ret==="number" && /status|health|state/i.test(line) && /INTEGER:\s*\d{1,2}\b/i.test(line)){ret="status";why="small INTEGER on a *status* OID → likely an enum";}
+  // table heuristic: multiple lines or index > .0
+  const multi=t.split("\n").filter(l=>l.includes("=")).length>1;
+  if(multi && DST.shape==="unknown")DST.shape="table";
+  if(ret!=="unknown"){DST.ret=ret;optGroup("#d-rtype",RT,"ret");optGroup("#d-shape",SH,"shape");}
+  $("#d-parsed").textContent=`detected: ${why}${multi?" · multiple rows → looks like a table":""}. Review the picks above.`;
+  renderDrec();
+};
+
+function vbadge(v){return `<span class="vb ${v}">${v==="ok"?"verified":v==="inf"?"inferred":"unknown"}</span>`;}
+function paramTable(code,oid,oid2){
+  const m=MDB[code];const O=oid||"‹your OID›";
+  return `<table><thead><tr><th>Param</th><th>Role</th><th>What to enter</th></tr></thead><tbody>`+
+    m.params.map(p=>{let v="set yours";
+      if(p.n===3)v=O; if(p.n===4&&code==="DK04")v=oid2||"second OID (total)"; if(p.n===5&&code==="DK04")v="3 (used÷total)";
+      return `<tr><td class="p">#${p.n}</td><td>${p.role} ${vbadge(p.v)}</td><td>${p.detail||''} ${p.n<=5?`<span class="pill-v">${v}</span>`:''}</td></tr>`;}).join("")+`</tbody></table>`;
+}
+function outputsBlock(code){const m=MDB[code];
+  return m.outputs.map(o=>{const r=ROLE[o[1]];return `<div class="vo"><span class="role ${r[1]}">${r[0]}</span><b style="font-family:var(--mono);min-width:48px">${o[0]}</b><span style="color:var(--mut)">${o[2]}</span></div>`;}).join("");}
+
+function renderDrec(){
+  const host=$("#d-rec");const r=recommend(DST);
+  if(r.ask){host.innerHTML=`<div class="ask"><b>Tell me a little more</b><p style="margin:8px 0 0">To pick exactly one correct module I still need: </p><ul style="margin:6px 0 0">${r.ask.map(a=>`<li>${a}</li>`).join("")}</ul><p class="hint" style="margin-top:8px">Pasting an <code>snmpget</code>/<code>snmpwalk</code> line answers most of these automatically.</p></div>`;return;}
+  if(r.none){host.innerHTML=`<div class="ask" style="border-color:rgba(248,113,113,.4);background:rgba(248,113,113,.08)"><b>No single existing module is a verified fit</b><p style="margin:8px 0 0">${r.none}</p></div>`;return;}
+  const code=r.mod,m=MDB[code],oid=$("#d-oid").value.trim();
+  let h=`<div class="rec-head"><div class="badge">${code}</div><div class="rh-t">${m.t} ${vbadge(m.v)}<small>Family: ${FAM[m.fam]} · file: etc\\plugins\\${code}.plg2 · ${m.snmp}</small></div></div>`;
+  h+=`<div class="oneitem">✔ <b>One monitoring item = one module.</b> This item uses only <b>${code}</b>. Need another metric (e.g. also its status)? Create a separate monitoring item.</div>`;
+  h+=`<div class="why">${m.purpose}</div>`;
+  h+=r.reasons.map(x=>`<div style="font-size:12.5px;margin:6px 0;color:var(--mut)">• ${x}</div>`).join("");
+  h+=`<h2 class="sec" style="margin-top:14px">LSC parameters</h2>`+paramTable(code,oid,"");
+  h+=`<h2 class="sec" style="margin-top:14px">What the module outputs (value objects &amp; roles)</h2>`+outputsBlock(code);
+  if(r.rejected&&r.rejected.length)h+=`<div class="rej"><b>Not chosen, and why:</b><ul>`+r.rejected.map(x=>`<li><code>${x[0]}</code> — ${x[1]}</li>`).join("")+`</ul></div>`;
+  if(m.errors&&m.errors.length)h+=`<div class="flag">Error cases: ${m.errors.join(" ")}</div>`;
+  h+=`<div class="flag">Verify the OID &amp; value format with <b>snmpwalk</b> on the real device. This tool models the module from source; it does not prove the configuration in a running LSC.</div>`;
+  h+=`<div style="margin-top:12px"><button class="btn pri" onclick="gotoSim('${code}')">Simulate ${code} →</button></div>`;
+  host.innerHTML=h;
+}
+renderDrec();
+window.gotoSim=function(code){const map={GS01:1,GS03:1,ST01:1,ST02:1,DK04:1};
+  $$(".tab").forEach(x=>x.classList.remove("on"));$('.tab[data-v="sim"]').classList.add("on");
+  $$(".view").forEach(v=>v.classList.remove("on"));$("#v-sim").classList.add("on");
+  if(map[code])setSim(code); else {setSim("GS03");}};
+$("#d-oid").addEventListener("input",renderDrec);
+
+/* ---- Learning Lab ---- */
+function renderList(f=""){const q=f.toLowerCase();
+  $("#l-list").innerHTML=Object.keys(MDB).filter(c=>!q||c.toLowerCase().includes(q)||MDB[c].t.toLowerCase().includes(q)||FAM[MDB[c].fam].toLowerCase().includes(q))
+   .map(c=>`<div class="li" data-c="${c}"><code>${c}</code><div class="d">${MDB[c].t}<br><span class="hint">${FAM[MDB[c].fam]}</span></div><span class="vb ${MDB[c].v}" style="margin-left:auto">${MDB[c].v==="ok"?"verif":MDB[c].v==="inf"?"infer":"unkn"}</span></div>`).join("");
+  $$("#l-list .li").forEach(e=>e.onclick=()=>{$$("#l-list .li").forEach(x=>x.classList.remove("on"));e.classList.add("on");showModule(e.dataset.c);});
+}
+function similar(code){const m=MDB[code];return Object.keys(MDB).filter(c=>c!==code&&MDB[c].fam===m.fam).slice(0,6);}
+function showModule(code){const m=MDB[code];const canSim={GS01:1,GS03:1,ST01:1,ST02:1,DK04:1}[code];
+  let h=`<h3>${code} ${vbadge(m.v)}</h3><div style="color:var(--mut);font-size:14px;margin-bottom:6px">${m.t}</div>`;
+  h+=`<div class="kv"><div class="k">Family</div><div>${FAM[m.fam]}</div>
+     <div class="k">Purpose</div><div>${m.purpose}</div>
+     <div class="k">SNMP operation</div><div>${m.snmp}</div>
+     <div class="k">Data shape</div><div>${m.shape}${m.calc?" · performs a calculation":""}</div>
+     <div class="k">Returns</div><div>${m.ret}</div></div>`;
+  h+=`<h2 class="sec">Parameters</h2><table><thead><tr><th>#</th><th>Role</th><th>Detail</th></tr></thead><tbody>`+
+     m.params.map(p=>`<tr><td class="p">${p.n}</td><td>${p.role} ${vbadge(p.v)}</td><td>${p.detail||'—'}</td></tr>`).join("")+`</tbody></table>`;
+  h+=`<h2 class="sec" style="margin-top:14px">Outputs (value objects)</h2>${outputsBlock(code)}`;
+  if(m.errors&&m.errors.length)h+=`<h2 class="sec" style="margin-top:14px">Errors</h2><ul style="font-size:12.5px;color:var(--mut);margin:4px 0">${m.errors.map(e=>`<li>${e}</li>`).join("")}</ul>`;
+  if(m.limits&&m.limits.length)h+=`<h2 class="sec" style="margin-top:10px">Limitations</h2><ul style="font-size:12.5px;color:var(--mut);margin:4px 0">${m.limits.map(e=>`<li>${e}</li>`).join("")}</ul>`;
+  h+=`<h2 class="sec" style="margin-top:14px">Similar modules</h2><div class="chips">`+similar(code).map(c=>`<span class="chip" onclick="document.querySelector('.li[data-c=&quot;${c}&quot;]').click()">${c} — ${MDB[c].t}</span>`).join("")+`</div>`;
+  if(canSim)h+=`<div style="margin-top:14px"><button class="btn pri" onclick="gotoSim('${code}')">Open in Simulation Studio →</button></div>`;
+  else h+=`<div class="note" style="margin-top:12px">Interactive simulation not yet verified for this module. The first five verified simulators are GS01, GS03, ST01, ST02, DK04.</div>`;
+  $("#l-detail").innerHTML=h;
+}
+$("#l-search").addEventListener("input",e=>renderList(e.target.value));
+renderList();
+
+/* ---- Simulation Studio (deterministic, source-accurate for 5) ---- */
+const SIMS=["GS03","GS01","ST01","ST02","DK04"];
+let CUR="GS03";
+function renderPick(){$("#s-pick").innerHTML=SIMS.map(c=>`<div class="opt ${c===CUR?'on':''}" data-c="${c}"><b>${c}</b><small>${MDB[c].ret}</small></div>`).join("");
+  $$("#s-pick .opt").forEach(e=>e.onclick=()=>setSim(e.dataset.c));}
+function field(id,label,val,ph){return `<label>${label}</label><input id="${id}" value="${val||''}" placeholder="${ph||''}" spellcheck="false">`;}
+function setSim(code){CUR=code;renderPick();
+  const I=$("#s-inputs");
+  if(code==="GS03")I.innerHTML=`<div class="grid2"><div>${field("i-raw","Raw SNMP value (what the OID returns)","9116","9116")}${field("i-type","Value type","number","number / string")}</div><div>${field("i-conv","Param 8 — engineering conversion (optional)","","0.1@H1")}<label>Try a failure</label><select id="i-fail"><option value="">— none —</option><option value="badstr">string value that isn't a number</option></select></div></div>`;
+  if(code==="GS01")I.innerHTML=`<div class="grid2"><div>${field("i-raw","Raw SNMP value","2","2")}</div><div>${field("i-map","Param 8 — value→text mapping","1:online,2:offline","1:online,2:offline")}</div></div>`;
+  if(code==="ST01")I.innerHTML=`<div class="grid2"><div>${field("i-raw","Raw status code","4","3")}</div><div>${field("i-map","Param 8 — status mapping (required code:display)","3:OK,4:WARNING,5:CRITICAL","3:OK,4:WARNING,5:CRITICAL")}<label>Try a failure</label><select id="i-fail"><option value="">— none —</option><option value="badmap">mapping missing a colon (setup error)</option></select></div></div>`;
+  if(code==="ST02")I.innerHTML=`<div class="grid2"><div>${field("i-table","Name column (name=index rows, comma-sep)","FAN1=1,FAN2=2,FAN3=3","FAN1=1,FAN2=2")}${field("i-match","Param 4 — match string","FAN2","FAN2")}</div><div>${field("i-statusmap","Status values per index (index:code, comma-sep)","1:3,2:5,3:3","1:3,2:5")}${field("i-map","Param 8 — status mapping","3:OK,4:WARNING,5:CRITICAL","3:OK,4:WARNING,5:CRITICAL")}<label>Try a failure</label><select id="i-fail"><option value="">— none —</option><option value="nomatch">match string not in table</option><option value="noobj">status missing at matched index</option></select></div></div>`;
+  if(code==="DK04")I.innerHTML=`<div class="grid2"><div>${field("i-v1","Value OID 1","200","200")}${field("i-v2","Value OID 2","1000","1000")}</div><div>${field("i-calc","Param 5 — calc type (1/2/3)","3","3")}${field("i-conv","Param 8 — conversion (optional)","","")}<label>Try a failure</label><select id="i-fail"><option value="">— none —</option><option value="zero">denominator is zero</option></select></div></div>`;
+  I.querySelectorAll("input,select").forEach(e=>e.addEventListener("input",runSim));
+  runSim();
+}
+function flow(){["#s-a1","#s-a2","#s-a3"].forEach((a,i)=>{const el=$(a);setTimeout(()=>{el.classList.remove("flow");void el.offsetWidth;el.classList.add("flow");},i*150);});}
+function verdict(kind,txt){const v=$("#s-verdict");v.className="verdict "+kind;v.textContent=txt;}
+function gauge(frac,val,unit,color){frac=Math.max(0,Math.min(1,frac));const cx=80,cy=88,r=66,a0=Math.PI;
+  const ang=a0+(-a0)*frac,nx=cx+Math.cos(ang)*(r-8),ny=cy+Math.sin(ang)*(r-8);
+  const arc=(f0,f1,c)=>{const s=a0+(-a0)*f0,e=a0+(-a0)*f1,x0=cx+Math.cos(s)*r,y0=cy+Math.sin(s)*r,x1=cx+Math.cos(e)*r,y1=cy+Math.sin(e)*r;return `<path d="M${x0.toFixed(1)} ${y0.toFixed(1)} A${r} ${r} 0 0 1 ${x1.toFixed(1)} ${y1.toFixed(1)}" stroke="${c}" stroke-width="8" fill="none" stroke-linecap="round"/>`;};
+  return `<div class="gauge-wrap"><svg width="160" height="98" viewBox="0 0 160 98">${arc(0,1,'rgba(255,255,255,.1)')}${arc(0,frac,color)}<line x1="${cx}" y1="${cy}" x2="${nx.toFixed(1)}" y2="${ny.toFixed(1)}" stroke="${color}" stroke-width="3"/><circle cx="${cx}" cy="${cy}" r="4" fill="${color}"/></svg><div style="position:absolute;top:52px;width:160px;text-align:center"><div class="gval" style="color:${color}">${val}</div><div class="gunit">${unit}</div></div></div>`;}
+
+function outRow(name,role,val){const r=ROLE[role];return `<div class="vo"><span class="role ${r[1]}">${r[0]}</span><b style="font-family:var(--mono);min-width:40px">${name}</b><span style="font-family:var(--mono);color:#ffd9a0">${val}</span></div>`;}
+
+function runSim(){
+  const code=CUR,m=MDB[code];flow();
+  $("#s-badge").textContent=code;$("#s-op").textContent=m.snmp;$("#s-devnm").textContent="Device → raw";
+  const W=$("#s-widget"),OUT=$("#s-outputs"),CALC=$("#s-calc");CALC.innerHTML="";$("#s-cap1").textContent=m.snmp.includes("walk")?"SNMP walk":"SNMP GET";
+  const col={good:"#34d399",warn:"#fbbf24",crit:"#f87171",info:"#60a5fa"};
+  const fail=($("#i-fail")||{}).value||"";
+  try{
+    if(code==="GS03"){
+      const raw=$("#i-raw").value, type=$("#i-type").value, conv=$("#i-conv").value;
+      $("#s-oidbox").textContent="GET  "+($("#d-oid").value||"<OID>");
+      if(fail==="badstr"||(type==="string"&&isNaN(parseInt(raw,10)))){throw "lsc.module.value.type.not.number — a STRING value that is not an integer cannot be processed by GS03.";}
+      $("#s-raw").textContent=raw+"  ("+type+")";
+      const c=applyConv(raw,conv);
+      $("#s-logic").innerHTML=`GS03 takes result[0], ${conv?`applies conversion <code>${conv}</code>`:"no conversion"}, emits the value.`;
+      if(conv)CALC.innerHTML=`<div class="calc-line">${c.steps.join("  →  ")}</div>`;
+      const dval=c.out, fnum=parseFloat(dval);
+      const frac=isNaN(fnum)?0:Math.min(1,Math.abs(fnum)/(Math.abs(fnum)>100?Math.abs(fnum)*1.3:120));
+      W.innerHTML=gauge(frac,dval,"monitoring value",col.info);
+      verdict("info","Value produced");
+      OUT.innerHTML=`<h2 class="sec">Value objects (GS03 emits 2; NO alert-check object → LSC alerts on the displayed value)</h2>`+outRow("mv",1,dval)+outRow("(raw)",0,raw);
+      $("#s-note").textContent="GS03 does not threshold-check. It outputs the number; your monitoring-item threshold in LSC decides OK/alert.";
+    }
+    else if(code==="GS01"){
+      const raw=$("#i-raw").value, map=$("#i-map").value;
+      $("#s-oidbox").textContent="GET  "+($("#d-oid").value||"<OID>");$("#s-raw").textContent='"'+raw+'"';
+      let disp=raw;for(const pair of map.split(",")){const kv=pair.split(":");if(kv.length===2&&kv[0]===raw){disp=kv[1];break;}}
+      $("#s-logic").innerHTML=`GS01 maps the raw value via <code>raw:text</code>; unmatched passes through. <b>Alert-check uses the RAW value.</b>`;
+      CALC.innerHTML=`<div class="calc-line">"${raw}" → ${disp!==raw?`matched → "${disp}"`:`no match → "${raw}"`}</div>`;
+      W.innerHTML=`<div class="mono-box" style="font-size:15px;color:${col.good}">"${disp}"</div><div class="gunit">displayed text</div>`;
+      verdict("info","Text produced");
+      OUT.innerHTML=`<h2 class="sec">Value objects (3)</h2>`+outRow("mv",1,'"'+disp+'"')+outRow("(raw)",0,'"'+raw+'"')+outRow("(alert)",4,'"'+raw+'"  ← alert compares THIS');
+      $("#s-note").textContent="Displayed value is the mapped text, but the ALERT-CHECK value is the raw value — write alert rules against the raw code/word.";
+    }
+    else if(code==="ST01"){
+      const raw=$("#i-raw").value, map=$("#i-map").value;
+      $("#s-oidbox").textContent="GET  "+($("#d-oid").value||"<status OID>");$("#s-raw").textContent="code = "+raw;
+      if(fail==="badmap"||map.split(",").some(p=>p.split(":").length<2)){throw "lsc.module.parameter.setup.error — every param 8 entry must be code:display (ST01 requires the mapping).";}
+      let disp=raw,matched=false;for(const pair of map.split(",")){const kv=pair.split(":");if(kv[0]===raw){disp=kv[1];matched=true;break;}}
+      const mapObj={};map.split(",").forEach(p=>{const kv=p.split(":");mapObj[kv[0]]=kv[1];});
+      $("#s-logic").innerHTML=`ST01 maps the code to text for display; <b>alert-check keeps the raw code</b>.`;
+      CALC.innerHTML=`<div class="calc-line">code ${raw} → ${matched?`"${disp}"`:`(unmapped) "${raw}"`}</div>`;
+      const kind=/crit|fail|down|fatal/i.test(disp)?"crit":/warn|attn|degrad/i.test(disp)?"warn":matched?"good":"info";
+      W.innerHTML=`<div class="lamp" style="background:${col[kind]};box-shadow:0 0 22px ${col[kind]}">${raw}</div><div class="gunit" style="color:${col[kind]};font-weight:700">${disp}</div>`;
+      verdict(kind==="good"?"ok":kind,matched?disp:"unmapped");
+      OUT.innerHTML=`<h2 class="sec">Value objects (3)</h2>`+outRow("st",1,'"'+disp+'"  (displayed)')+outRow("(raw)",0,raw)+outRow("(alert)",4,raw+"  ← alert compares the numeric code");
+      $("#s-note").textContent="Set the alert threshold on the numeric code (e.g. alert when code ≥ warning). The text is only for display.";
+    }
+    else if(code==="ST02"){
+      const tbl=$("#i-table").value, match=$("#i-match").value, smap=$("#i-statusmap").value, map=$("#i-map").value;
+      $("#s-oidbox").textContent="WALK name column, then GET status[index]";
+      // build name→index
+      const rows=tbl.split(",").map(x=>x.split("=")); let idx=null;
+      for(const r of rows){if(r[0]===match){idx=r[1];break;}}
+      if(fail==="nomatch"||idx===null){throw "lsc.module.matching.not.found — no row's name equals \""+match+"\".";}
+      const stMap={};smap.split(",").forEach(p=>{const kv=p.split(":");stMap[kv[0]]=kv[1];});
+      if(fail==="noobj"||!(idx in stMap)){throw "SnmpNoSuchObject — status OID has no value at matched index ."+idx+".";}
+      const rawCode=stMap[idx];
+      $("#s-raw").textContent=`matched "${match}" → index .${idx} → status ${rawCode}`;
+      let disp=rawCode;for(const pair of map.split(",")){const kv=pair.split(":");if(kv.length<2)throw "lsc.module.parameter.setup.error";if(kv[0]===rawCode){disp=kv[1];break;}}
+      $("#s-logic").innerHTML=`ST02: getSuffixOid finds index <b>.${idx}</b> where name = "${match}", reads status there, maps the code.`;
+      CALC.innerHTML=`<div class="calc-line">"${match}" → index .${idx} → code ${rawCode} → "${disp}"</div>`;
+      const kind=/crit|fail|down|fatal/i.test(disp)?"crit":/warn/i.test(disp)?"warn":"good";
+      W.innerHTML=`<div class="lamp" style="background:${col[kind]};box-shadow:0 0 22px ${col[kind]}">${rawCode}</div><div class="gunit" style="color:${col[kind]};font-weight:700">${disp}</div>`;
+      verdict(kind==="good"?"ok":kind,disp);
+      OUT.innerHTML=`<h2 class="sec">Value objects (3)</h2>`+outRow("sp",1,'"'+disp+'"')+outRow("(raw)",0,rawCode)+outRow("(alert)",4,rawCode+"  ← raw code");
+      $("#s-note").textContent="ST02 locates the index by a name column first; then it behaves like ST01. Alert on the raw code.";
+    }
+    else if(code==="DK04"){
+      const v1=parseFloat($("#i-v1").value), v2=parseFloat($("#i-v2").value), ct=$("#i-calc").value, conv=$("#i-conv").value;
+      $("#s-oidbox").textContent="GET value1 ; GET value2";
+      if(fail==="zero"||!(v1>0)||!(v2>0)){throw "value negative or zero — DK04 throws when either value ≤ 0 (divide-by-zero guard).";}
+      $("#s-raw").textContent=`v1=${v1}, v2=${v2}`;
+      let pct,formula;
+      if(ct==="1"){pct=((v1-v2)/v1)*100;formula=`(total ${v1} − free ${v2}) ÷ total ${v1} × 100`;}
+      else if(ct==="2"){pct=(v1/(v1+v2))*100;formula=`used ${v1} ÷ (used ${v1} + free ${v2}) × 100`;}
+      else {pct=(v1/v2)*100;formula=`used ${v1} ÷ total ${v2} × 100`;}
+      let out=(Math.round(pct*100)/100); let steps=[`type ${ct}: ${formula} = ${out}%`];
+      if(conv){const c=applyConv(out,conv);out=c.out;steps=steps.concat(c.steps);}
+      $("#s-logic").innerHTML=`DK04 calc type <b>${ct}</b>: ${formula.replace(/\d+(\.\d+)?/g,x=>`<b>${x}</b>`)}.`;
+      CALC.innerHTML=`<div class="calc-line">${steps.join("  →  ")}</div>`;
+      const pnum=parseFloat(out),kind=pnum>=90?"crit":pnum>=80?"warn":"good";
+      W.innerHTML=`<div class="bar"><i style="width:${Math.max(0,Math.min(100,pnum))}%;background:${col[kind]}"></i><span>${out}%</span></div><div class="gunit">disk usage</div>`;
+      verdict(kind==="good"?"ok":kind,`${out}%`);
+      OUT.innerHTML=`<h2 class="sec">Value objects (3; all displayed, no alert-check object → LSC alerts on dp)</h2>`+outRow("dp",1,out+" %")+outRow(ct==="1"?"dt":"du",1,v1)+outRow(ct==="3"?"dt":"da",1,v2);
+      $("#s-note").textContent="DK04 outputs the % plus both inputs. Thresholds are set in the LSC monitoring item (sample lines: warn ≥80, crit ≥90).";
+    }
+    $("#s-widget").classList.remove("errbox");
+  }catch(e){
+    $("#s-raw").textContent="(input)";CALC.innerHTML="";
+    W.innerHTML=`<div class="err">✖ ${e}</div>`;verdict("crit","Error / no value");
+    OUT.innerHTML=`<h2 class="sec">No value objects produced</h2><div class="note">The module throws before building outputs; LSC records the error for this poll.</div>`;
+    $("#s-note").textContent="This is a real failure path taken straight from the module's source.";
+  }
+}
+setSim("GS03");
+</script>
+</body>
+</html>
